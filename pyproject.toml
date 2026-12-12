@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-voxcpm2-offline"
+description = "Offline-ready, memory-guarded ComfyUI custom node pack (ComfyUI-VoxCPM2) with zero startup pip/network side effects and preflight RAM/VRAM OOM guards."
+version = "0.3.3"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/allenflux/comfyui-voxcpm2-offline"
+
+[tool.comfy]
+PublisherId = "thirdparty"
+DisplayName = "ComfyUI-VoxCPM2 (Offline)"
+Icon = ""
