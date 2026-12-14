@@ -1,4 +1,4 @@
-# ComfyUI-VoxCPM2 · 接线图册
+# VoxCPM2 · 接线图册
 
 [返回节点索引](../README.md#catalog)
 
@@ -16,15 +16,7 @@
 
 工作流标识 `VoxCPM2_TTS`　·　菜单 `audio/tts`
 
-```mermaid
-flowchart LR
-    N["VoxCPM TTS"]
-    A["cfg_value · FLOAT<br/>device · COMBO<br/>dtype · COMBO<br/>force_offload · BOOLEAN<br/>另有 9 项"] -->|必填| N
-    N -->|输出| Z["Generated Audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![VoxCPM TTS · 接线图](art/node-001.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -49,15 +41,7 @@ flowchart LR
 
 工作流标识 `VoxCPM2_Clone`　·　菜单 `audio/tts`
 
-```mermaid
-flowchart LR
-    N["VoxCPM Voice Clone"]
-    A["cfg_value · FLOAT<br/>device · COMBO<br/>dtype · COMBO<br/>enable_asr · BOOLEAN<br/>另有 15 项"] -->|必填| N
-    N -->|输出| Z["Cloned Audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![VoxCPM Voice Clone · 接线图](art/node-002.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -88,15 +72,7 @@ flowchart LR
 
 工作流标识 `VoxCPM2_DatasetMaker`　·　菜单 `audio/tts/training`
 
-```mermaid
-flowchart LR
-    N["VoxCPM2 Dataset Maker"]
-    A["audio_directory · STRING<br/>output_filename · STRING"] -->|必填| N
-    N -->|输出| Z["Dataset Path · STRING"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![VoxCPM2 Dataset Maker · 接线图](art/node-003.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -110,15 +86,7 @@ flowchart LR
 
 工作流标识 `VoxCPM2_LoraTrainer`　·　菜单 `audio/tts/training`
 
-```mermaid
-flowchart LR
-    N["VoxCPM2 LoRA Trainer"]
-    A["base_model_name · COMBO<br/>dataset_path · STRING<br/>max_steps · INT<br/>num_workers · INT<br/>另有 3 项"] -->|必填| N
-    N -->|输出| Z["LoRA Output Path · STRING"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![VoxCPM2 LoRA Trainer · 接线图](art/node-004.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -137,15 +105,7 @@ flowchart LR
 
 工作流标识 `VoxCPM2_TrainConfig`　·　菜单 `audio/tts/training`
 
-```mermaid
-flowchart LR
-    N["VoxCPM2 Train Config"]
-    A["enable_dit_lora · BOOLEAN<br/>enable_lm_lora · BOOLEAN<br/>enable_proj_lora · BOOLEAN<br/>grad_accum_steps · INT<br/>另有 8 项"] -->|必填| N
-    N -->|输出| Z["Train Config · *"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![VoxCPM2 Train Config · 接线图](art/node-005.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
