@@ -1,48 +1,81 @@
-<h1 align="center"><img width="100%" src="docs-cn/art/header.svg" alt="VoxCPM2 · 参考样本音色，将文字合成为语音"></h1>
+# VoxCPM2
 
-<p align="center"><a href="#catalog"><img src="docs-cn/art/catalog.svg" alt="节点索引" width="144"></a>　<a href="#install"><img src="docs-cn/art/setup.svg" alt="安装指南" width="144"></a>　<a href="https://github.com/allenflux/comfyui-workflow-checks/blob/main/workflows/107-audio-training-config.json"><img src="docs-cn/art/example.svg" alt="示例工作流" width="144"></a></p>
+简体中文 · [English](README.en.md)
 
-VoxCPM2 支持文字转语音和参考音频驱动的音色克隆。需要定制声音时，可以从样本制作、训练配置一路接到 LoRA 训练。
+## 简介
 
-## 使用示例
+VoxCPM2 支持文字转语音和参考音频驱动的音色克隆。
 
-![输入待朗读文本 → 描述目标音色 → 设置推理步数 → 合成并试听语音](docs-cn/art/workflow.svg)
+**主要功能**
+
+- 通过 `voice_description` 描述目标音色
+- 用 `reference_audio` 提供声音样本，复现参考音色
+- 支持准备语音数据集和训练 LoRA
+
+<a name="catalog"></a>
+
+[查看全部 5 个节点及接线图](docs-cn/nodes.md)
+
+## 示例
+
+<details>
+<summary>按音色描述合成旁白</summary>
+
+用一段文字描述音色，再输入台词合成语音。也可以提供参考录音来匹配音色，或将多条样本整理成数据集，用于训练定制语音模型。
+
+相关节点　[VoxCPM TTS](docs-cn/ports-01.md#node-1)
+
+![按音色描述合成旁白](docs-cn/art/workflow.svg)
+
+![VoxCPM TTS 接线图](docs-cn/art/node-001.svg)
+
+</details>
+
+<details>
+<summary>配置音频微调参数</summary>
+
+为语言模型和扩散模型启用 LoRA，设置 `0.0001` 的学习率与 `100` 步预热。
+
+示例节点　[VoxCPM2 Train Config](docs-cn/ports-01.md#node-5)
+
+![配置音频微调参数](docs-cn/art/node-005.svg)
+
+</details>
+
+<details>
+<summary>对比文本配音与参考音频克隆</summary>
+
+![对比文本配音与参考音频克隆](example_workflows/VoxCPM2-example.png)
+
+</details>
+
+## ComfyUI 工作流
+
+[配置音频微调参数 · API JSON](https://github.com/allenflux/comfyui-workflow-checks/blob/main/workflows/107-audio-training-config.json)
+
+预览文本应包含 `"lora_rank": 12`。
+
+[对比文本配音与参考音频克隆 · JSON](example_workflows/VoxCPM2-example.json)
 
 <a name="install"></a>
 
-## 安装与定位
+## 安装
 
-接口参考版本 **0.3.7**　·　**5** 个节点　·　部署基线 **Linux x86_64 / Python 3.12 / ComfyUI 0.48.1**
-
-配置好对应的 Registry 后，执行以下命令。`--no-deps` 会跳过依赖安装，运行时使用镜像和包内提供的依赖。
+先安装 [ComfyUI](https://github.com/Comfy-Org/ComfyUI) 和 `comfy-cli`，将 CLI 指向提供此版本的 Registry。
 
 ```bash
 comfy node install comfyui-voxcpm2-offline@0.3.7 --mode local --no-deps --exit-on-fail
 ```
 
-重启 ComfyUI 后，在画布上双击并搜索 **VoxCPM TTS**。导入 API 工作流时，用下表中的 `class_type` 核对节点标识。
+`--no-deps` 会跳过依赖安装，运行时使用镜像和包中已有的依赖。重启 ComfyUI 后，双击画布搜索 `VoxCPM TTS`。
 
-<a name="catalog"></a>
+参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.48.1。
 
-## 节点索引
+---
 
-点击节点名查看接线图。实线表示必填输入或输出，虚线表示可选输入。`COMBO` 表示下拉选择。端口较多时，图中每组展示前四项，完整顺序见图下方的表格。
-
-| 节点接线图 | 工作流 class_type | 必填 / 可选 | 输出类型 |
-|:---|:---|---:|:---|
-| [VoxCPM TTS](docs-cn/ports-01.md#node-1) | `VoxCPM2_TTS` | 13 / 0 | `AUDIO` |
-| [VoxCPM Voice Clone](docs-cn/ports-01.md#node-2) | `VoxCPM2_Clone` | 19 / 0 | `AUDIO` |
-| [VoxCPM2 Dataset Maker](docs-cn/ports-01.md#node-3) | `VoxCPM2_DatasetMaker` | 2 / 0 | `STRING` |
-| [VoxCPM2 LoRA Trainer](docs-cn/ports-01.md#node-4) | `VoxCPM2_LoraTrainer` | 7 / 0 | `STRING` |
-| [VoxCPM2 Train Config](docs-cn/ports-01.md#node-5) | `VoxCPM2_TrainConfig` | 12 / 0 | `*` |
-
-## 参考资料
-
-[打包说明](PACKAGING.md)　 / 　[许可协议](LICENSE)　 / 　[原版说明](#original)
+[打包说明](PACKAGING.md) · [许可协议](LICENSE)
 
 <a name="original"></a>
-
-## 原版说明
 
 <details>
 <summary>展开查看原有文档、来源与版本说明</summary>
