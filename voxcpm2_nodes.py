@@ -15,6 +15,7 @@ _om = _load_offline_mem_helper()
 import os
 import re
 import tempfile
+from contextlib import ExitStack, suppress
 import torch
 import torchaudio
 import logging
@@ -312,6 +313,18 @@ class VoxCPM2TTSNode(io.ComfyNode):
             raise e
 
 
+def _remove_temp(path):
+    with suppress(OSError):
+        os.unlink(path)
+
+
+def _evict_clone(patcher):
+    for key, cached in list(VOXCPM_PATCHER_CACHE.items()):
+        if cached is patcher:
+            del VOXCPM_PATCHER_CACHE[key]
+    patcher.force_unload()
+
+
 class VoxCPM2CloneNode(io.ComfyNode):
     """VoxCPM2 Voice Cloning node. Supports controllable and ultimate cloning."""
     CATEGORY = "audio/tts"
@@ -380,56 +393,66 @@ class VoxCPM2CloneNode(io.ComfyNode):
         ref_sample_rate = reference_audio['sample_rate']
         ref_wav_path = _save_audio_to_temp(ref_waveform, ref_sample_rate)
 
-        # Validate reference audio duration
-        _validate_reference_audio_duration(ref_wav_path)
+        with ExitStack() as cleanup:
+            cleanup.callback(_remove_temp, ref_wav_path)
+            if force_offload:
+                cleanup.callback(offload_asr)
+            # Validate reference audio duration
+            _validate_reference_audio_duration(ref_wav_path)
 
-        # ASR auto-transcription: only when no prompt_text is provided
-        if enable_asr and (not prompt_text or not prompt_text.strip()):
-            logger.info("Running ASR on reference audio...")
-            try:
-                prompt_text = transcribe_audio(ref_wav_path)
-                if prompt_text:
-                    logger.info(f"ASR result: {prompt_text[:80]}{'...' if len(prompt_text) > 80 else ''}")
-                else:
-                    logger.warning("ASR returned empty transcript. Proceeding without transcript.")
-            except Exception as e:
-                logger.warning(f"ASR failed: {e}. Proceeding without transcript.")
-        elif enable_asr and prompt_text and prompt_text.strip():
-            logger.info("ASR enabled but prompt_text already provided — using manual transcript instead.")
+            # ASR auto-transcription: only when no prompt_text is provided
+            if enable_asr and (not prompt_text or not prompt_text.strip()):
+                logger.info("Running ASR on reference audio...")
+                try:
+                    prompt_text = transcribe_audio(ref_wav_path)
+                    if prompt_text:
+                        logger.info(f"ASR result: {prompt_text[:80]}{'...' if len(prompt_text) > 80 else ''}")
+                    else:
+                        logger.warning("ASR returned empty transcript. Proceeding without transcript.")
+                except Exception as e:
+                    logger.warning(f"ASR failed: {e}. Proceeding without transcript.")
+            elif enable_asr and prompt_text and prompt_text.strip():
+                logger.info("ASR enabled but prompt_text already provided — using manual transcript instead.")
 
-        patcher = _load_patcher(model_name, device, torch_compile, dtype)
-        model_management.load_model_gpu(patcher)
-        voxcpm_model = patcher.model.model
+            patcher = _load_patcher(model_name, device, torch_compile, dtype)
+            # Register cleanup before device placement, validation or LoRA setup.
+            release = cleanup.enter_context(ExitStack())
+            release.callback(_evict_clone, patcher)
+            if patcher.load_device.type == "cpu":
+                # GPU eviction does not visit CPU-only entries on a GPU host.
+                patcher.partially_load(patcher.load_device)
+            else:
+                model_management.load_model_gpu(patcher)
+            voxcpm_model = patcher.model.model
 
-        if not voxcpm_model:
-            raise RuntimeError(f"Failed to load model '{model_name}'.")
+            if not voxcpm_model:
+                raise RuntimeError(f"Failed to load model '{model_name}'.")
 
-        is_v2 = voxcpm_model._is_v2
+            is_v2 = voxcpm_model._is_v2
 
-        # V1 models require prompt_text for voice cloning (no controllable mode)
-        has_transcript = prompt_text and prompt_text.strip()
-        if not is_v2 and not has_transcript:
-            raise ValueError(
-                f"Model '{model_name}' does not support controllable cloning (no transcript). "
-                "Provide prompt_text or enable ASR for ultimate cloning, or use a VoxCPM2 model."
-            )
+            # V1 models require prompt_text for voice cloning (no controllable mode)
+            has_transcript = prompt_text and prompt_text.strip()
+            if not is_v2 and not has_transcript:
+                raise ValueError(
+                    f"Model '{model_name}' does not support controllable cloning (no transcript). "
+                    "Provide prompt_text or enable ASR for ultimate cloning, or use a VoxCPM2 model."
+                )
 
-        # LoRA handling
-        if lora_name != "None":
-            lora_path = folder_paths.get_full_path("loras", lora_name)
-            if not lora_path:
-                raise FileNotFoundError(f"LoRA file not found: {lora_name}")
-            try:
-                voxcpm_model.load_lora(lora_path)
-                voxcpm_model.set_lora_enabled(True)
-            except Exception as e:
-                raise RuntimeError(f"Failed to load LoRA '{lora_name}': {e}")
-        else:
-            voxcpm_model.set_lora_enabled(False)
+            # LoRA handling
+            if lora_name != "None":
+                lora_path = folder_paths.get_full_path("loras", lora_name)
+                if not lora_path:
+                    raise FileNotFoundError(f"LoRA file not found: {lora_name}")
+                try:
+                    voxcpm_model.load_lora(lora_path)
+                    voxcpm_model.set_lora_enabled(True)
+                except Exception as e:
+                    raise RuntimeError(f"Failed to load LoRA '{lora_name}': {e}")
+            else:
+                voxcpm_model.set_lora_enabled(False)
 
-        set_seed(seed)
+            set_seed(seed)
 
-        try:
             if has_transcript and is_v2:
                 # V2 ultimate cloning: reference + prompt + text
                 wav_array = voxcpm_model.generate(
@@ -500,24 +523,11 @@ class VoxCPM2CloneNode(io.ComfyNode):
 
             logger.info(f"VoxCPM voice cloning complete ({model_name}).")
 
-            if force_offload:
-                cache_key = f"{model_name}_{device}_opt{patcher.model.optimize}_compile{torch_compile}_dtype{dtype}"
-                patcher.force_unload()
-                VOXCPM_PATCHER_CACHE.pop(cache_key, None)
-                offload_asr()
-
-            return io.NodeOutput(output_audio, ui=ui.PreviewAudio(output_audio, cls=cls))
-
-        except Exception as e:
-            logger.error(f"VoxCPM2 clone error: {e}")
-            raise e
-
-        finally:
-            # Always clean up the temp file
-            try:
-                os.unlink(ref_wav_path)
-            except OSError:
-                pass
+            result = io.NodeOutput(output_audio, ui=ui.PreviewAudio(output_audio, cls=cls))
+            if not force_offload:
+                # Keep a warm model only after a completely successful auto run.
+                release.pop_all()
+            return result
 
 
 class VoxCPMExtension(ComfyExtension):
