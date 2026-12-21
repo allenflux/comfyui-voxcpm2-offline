@@ -60,6 +60,14 @@ The preview should contain `"lora_rank": 12`.
 
 [Compare text-to-speech and reference voice cloning · JSON](example_workflows/VoxCPM2-example.json)
 
+## Model management in the offline package · 0.3.8
+
+VoxCPM2_Clone uses the ComfyUI model manager. Successful runs honor force_offload. Cancellation and errors during validation or LoRA loading clean up the temporary WAV and any model acquired by the request.
+
+The offline package reads 16-bit PCM references. If librosa is unavailable, it resamples with SciPy, which can differ slightly from soxr. Validation covered model loading and eviction without cloning any voice.
+
+[PR #1](https://github.com/allenflux/comfyui-voxcpm2-offline/pull/1)
+
 <a name="install"></a>
 
 ## Installation
@@ -67,12 +75,12 @@ The preview should contain `"lora_rank": 12`.
 Install [ComfyUI](https://github.com/Comfy-Org/ComfyUI) and `comfy-cli`, then configure the CLI to use the registry that hosts this version.
 
 ```bash
-comfy node install comfyui-voxcpm2-offline@0.3.7 --mode local --no-deps --exit-on-fail
+comfy node install comfyui-voxcpm2-offline@0.3.8 --mode local --no-deps --exit-on-fail
 ```
 
 `--no-deps` skips dependency installation. The package uses the libraries in the image and the bundle. Restart ComfyUI, double-click the canvas and search for `VoxCPM TTS`.
 
-Reference environment · Linux x86_64 · Python 3.12 · ComfyUI 0.48.1
+Reference environment · Linux x86_64 · Python 3.12 · ComfyUI 0.49.0
 
 ---
 

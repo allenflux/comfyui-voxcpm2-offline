@@ -149,7 +149,7 @@ def _save_audio_to_temp(waveform: torch.Tensor, sample_rate: int) -> str:
     tmp.close()
     try:
         torchaudio.save(tmp.name, waveform, sample_rate)
-    except Exception:
+    except BaseException:
         try:
             os.unlink(tmp.name)
         except OSError:

@@ -46,6 +46,7 @@ class CloneTest(unittest.TestCase):
         )
         self.model.tts_model.sample_rate = 24000
         self.load = loader.load_model = Mock(return_value=self.model)
+        self.save_wav = n._save_audio_to_temp
         n._save_audio_to_temp = Mock(return_value="synthetic.wav")
         n._remove_temp = Mock()
         n._validate_reference_audio_duration = Mock()
@@ -64,6 +65,23 @@ class CloneTest(unittest.TestCase):
         self.clone(**self.kwargs, force_offload=True)
         self.assertEqual(mm.loaded_models(), self.before)
         self.assertFalse(self.nodes.VOXCPM_PATCHER_CACHE)
+
+    def test_interrupted_write_removes_partial_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder, patch.object(tempfile, "tempdir", folder):
+            with patch.object(self.nodes.torchaudio, "save", create=True, side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    self.save_wav(torch.zeros(1, 1, 1600), 16000)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_lora_failure_does_not_preserve_cache(self):
+        self.kwargs["lora_name"] = "missing"
+        with patch.object(self.nodes.folder_paths, "get_full_path", return_value=None):
+            with self.assertRaises(FileNotFoundError):
+                self.clone(**self.kwargs, force_offload=False)
+        self.assertFalse(self.nodes.VOXCPM_PATCHER_CACHE)
+        self.nodes._remove_temp.assert_called_once_with("synthetic.wav")
+        self.assertEqual(mm.loaded_models(), self.before)
 
     def test_auto_reuse_then_force(self):
         for _ in range(2):

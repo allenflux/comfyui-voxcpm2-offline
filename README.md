@@ -57,6 +57,14 @@ VoxCPM2 支持文字转语音和参考音频驱动的音色克隆。
 
 [对比文本配音与参考音频克隆 · JSON](example_workflows/VoxCPM2-example.json)
 
+## 离线包的模型管理 · 0.3.8
+
+VoxCPM2_Clone 使用 ComfyUI 的模型管理接口。成功时遵循 force_offload，取消、校验或 LoRA 加载失败时清理临时 WAV 和本次已申请的模型。
+
+离线包可直接读取 16 位 PCM 参考音频。缺少 librosa 时使用 SciPy 重采样，结果可能与 soxr 有细微差异。验证范围包括真实模型装卸，未执行声音克隆。
+
+[PR #1](https://github.com/allenflux/comfyui-voxcpm2-offline/pull/1)
+
 <a name="install"></a>
 
 ## 安装
@@ -64,12 +72,12 @@ VoxCPM2 支持文字转语音和参考音频驱动的音色克隆。
 先安装 [ComfyUI](https://github.com/Comfy-Org/ComfyUI) 和 `comfy-cli`，将 CLI 指向提供此版本的 Registry。
 
 ```bash
-comfy node install comfyui-voxcpm2-offline@0.3.7 --mode local --no-deps --exit-on-fail
+comfy node install comfyui-voxcpm2-offline@0.3.8 --mode local --no-deps --exit-on-fail
 ```
 
 `--no-deps` 会跳过依赖安装，运行时使用镜像和包中已有的依赖。重启 ComfyUI 后，双击画布搜索 `VoxCPM TTS`。
 
-参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.48.1。
+参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.49.0。
 
 ---
 
