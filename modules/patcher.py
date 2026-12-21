@@ -13,7 +13,6 @@ def _load_offline_mem_helper():
     return _m
 _om = _load_offline_mem_helper()
 import math
-import weakref
 import torch
 import gc
 import logging
@@ -36,19 +35,6 @@ def _detect_vbar():
     except ImportError:
         pass
     return False, False
-
-
-class _NoopFinalizer:
-    """Drop-in replacement for weakref.finalize that never fires.
-
-    ComfyUI's LoadedModel.model_unload() calls model_finalizer.detach()
-    unconditionally, so we need an object with a detach() method.  Using a
-    real weakref.finalize with cleanup_models as the callback is dangerous
-    because gc.collect() inside free_memory can trigger it, which mutates
-    current_loaded_models mid-iteration and crashes ComfyUI.
-    """
-    def detach(self):
-        pass
 
 
 class VoxCPMVBar:
@@ -134,53 +120,27 @@ class VoxCPMPatcher(comfy.model_patcher.ModelPatcher):
             elif self._aimdo_auto:
                 logger.info("ComfyUI Dynamic VRAM (aimdo auto) detected")
 
-    def _register_with_comfy(self):
-        """Register with ComfyUI's VRAM tracking and attach aimdo VBar."""
-        if not self.is_loaded:
-            return
-        load_device = self.load_device
-        if load_device.type == "cpu":
-            return
+    def _attach_vbar(self, device):
+        # load_models_gpu owns the LoadedModel entry and its finalizer.
+        # Registering another entry here causes duplicate unload callbacks.
+        if device.type != "cpu":
+            tts = self.model.model.tts_model
+            tts.model_loaded_weight_memory = self.model_size()
+            tts.dynamic_vbars = {device: VoxCPMVBar(tts, device)}
 
-        try:
-            loaded = model_management.LoadedModel(self)
-            tts_model = self.model.model.tts_model
+    def partially_load(self, device_to, extra_memory=0, force_patch_weights=False):
+        # The handler holds a plain Python pipeline. Its weights cannot be
+        # split into low-VRAM layers by the generic Module traversal.
+        if self.is_loaded and self.loaded_size() and self.model.device == device_to:
+            return 0
+        self.patch_model(device_to, load_weights=False)
+        self.model.device = device_to
+        self.model.model_loaded_weight_memory = self.model_size()
+        return self.loaded_size()
 
-            # Report model size to ComfyUI
-            model_size = self.model_size()
-            tts_model.model_loaded_weight_memory = model_size
-
-            # Attach aimdo dynamic VBar for viz panel
-            tts_model.dynamic_vbars = {
-                load_device: VoxCPMVBar(tts_model, load_device),
-            }
-
-            loaded.real_model = weakref.ref(tts_model)
-            # Use a no-op finalizer instead of weakref.finalize(tts_model,
-            # cleanup_models).  The real callback fires cleanup_models() when
-            # gc.collect() runs, which pops entries from
-            # current_loaded_models mid-iteration inside free_memory() and
-            # crashes ComfyUI with IndexError.
-            loaded.model_finalizer = _NoopFinalizer()
-            loaded.currently_used = True
-
-            model_management.current_loaded_models.insert(0, loaded)
-            logger.info(
-                f"VoxCPM registered with ComfyUI VRAM management "
-                f"({model_size / (1024 * 1024):.1f} MB)."
-            )
-        except Exception as e:
-            logger.warning(f"Could not register with ComfyUI VRAM management: {e}")
-
-    def _unregister_from_comfy(self):
-        """Remove this patcher from ComfyUI's current_loaded_models."""
-        try:
-            model_management.current_loaded_models[:] = [
-                lm for lm in model_management.current_loaded_models
-                if lm.model is not self
-            ]
-        except Exception:
-            pass
+    def partially_unload(self, device_to, memory_to_free=0, force_patch_weights=False):
+        # Signal that partial eviction is unsupported so core calls detach().
+        return 0
 
     def patch_model(self, device_to=None, *args, **kwargs):
         target_device = self.load_device if device_to is None else device_to
@@ -199,7 +159,7 @@ class VoxCPMPatcher(comfy.model_patcher.ModelPatcher):
         self.model.model.tts_model.to(target_device)
 
         self._check_vbar()
-        self._register_with_comfy()
+        self._attach_vbar(target_device)
 
         return super().patch_model(device_to=target_device, *args, **kwargs)
 
@@ -216,8 +176,8 @@ class VoxCPMPatcher(comfy.model_patcher.ModelPatcher):
             logger.info(f"Unloading VoxCPM model '{self.cache_key}' from VRAM and RAM...")
             model_instance = self.model.model
             self.model.model = None
-            if model_instance is not None:
-                del model_instance
+            model_instance.tts_model.dynamic_vbars = {}
+            del model_instance
 
         cache_key = f"{self.model.model_name}_opt{self.model.optimize}_compile{self.model.torch_compile}_dtype{self.model.dtype}"
         if cache_key in LOADED_MODELS_CACHE:
@@ -236,8 +196,11 @@ class VoxCPMPatcher(comfy.model_patcher.ModelPatcher):
         Always runs, even when VBAR/aimdo is active.  Safe to call from
         the generate node (not during free_memory iteration).
         """
-        self._unload_model_memory()
-        self._unregister_from_comfy()
+        if self in model_management.loaded_models():
+            model_management.unload_model_and_clones(self)
+        if self.is_loaded:
+            # Failed placement can precede registration with ComfyUI.
+            self.detach()
         logger.info("Force offload complete.")
 
     def unpatch_model(self, device_to=None, unpatch_weights=True, *args, **kwargs):
